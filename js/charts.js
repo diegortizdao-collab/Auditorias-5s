@@ -96,31 +96,44 @@ export function generateEvolucionSVG(evolucion) {
   </svg>`;
 }
 
+// Comparativo en columnas verticales (una columna por sector/UET/planta),
+// con ancho fijo por columna — así, con muchos sectores, el gráfico se
+// vuelve más ancho que la tarjeta y aparece scroll horizontal en vez de
+// achicar las columnas hasta volverlas ilegibles. El nombre va rotado
+// debajo de cada columna y el objetivo se marca con una línea horizontal
+// que atraviesa todo el ancho.
 export function generateComparativoSVG(comparativo, objetivo) {
-  const x0 = 132, scale = 4.579;
-  const rowH = 54, barH = 40;
+  const colW = 64, barW = 30, scale = 1.6;
+  const baseline = 190, labelPad = 92;
   const n = comparativo.length;
-  const viewH = 56 + Math.max(n - 1, 0) * rowH;
+  const x0 = 10;
+  const totalW = x0 + n * colW + 10;
+  const viewH = baseline + labelPad;
 
-  const objX = objetivo !== null && objetivo !== undefined ? (x0 + objetivo * scale).toFixed(1) : null;
-  const objLine = objX
-    ? `<line x1="${objX}" y1="4" x2="${objX}" y2="${viewH - 4}" stroke="var(--ink-muted)" stroke-width="1.5" stroke-dasharray="3,3"/>
-       <text x="${objX}" y="14" text-anchor="middle" font-size="10" fill="var(--ink-muted)">Objetivo ${objetivo}</text>`
+  const objY = objetivo !== null && objetivo !== undefined ? (baseline - objetivo * scale).toFixed(1) : null;
+  const objLine = objY
+    ? `<line x1="0" y1="${objY}" x2="${totalW}" y2="${objY}" stroke="var(--ink-muted)" stroke-width="1.5" stroke-dasharray="4,4"/>
+       <text x="${(totalW - 6).toFixed(1)}" y="${(Number(objY) - 5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink-muted)">Objetivo ${objetivo}</text>`
     : '';
 
-  const bars = comparativo.map((row, i) => {
-    const y = 8 + i * rowH;
+  const cols = comparativo.map((row, i) => {
+    const cx = x0 + i * colW + colW / 2;
     const puntaje = Number(row.puntaje.toFixed(1));
-    const w = Math.max(puntaje * scale, 0);
+    const h = Math.max(puntaje * scale, 0);
+    const y = baseline - h;
     const diff = objetivo !== null && objetivo !== undefined ? puntaje - objetivo : null;
     const color = diff === null ? 'var(--brand)' : diff >= 0 ? 'var(--good)' : diff >= -10 ? 'var(--warning)' : 'var(--critical)';
-    return `<text x="0" y="${y + 16}" font-size="12.5" fill="var(--ink)">${row.label}</text>
-      <rect x="${x0}" y="${y}" width="${w.toFixed(1)}" height="${barH}" rx="7" fill="${color}" fill-opacity="0.85"/>
-      <text x="${(x0 + w + 20).toFixed(1)}" y="${y + 24}" font-size="13" font-weight="700" fill="var(--ink)">${puntaje}</text>`;
+    const labelY = baseline + 16;
+    return `<text x="${cx.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${puntaje}</text>
+      <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="6" fill="${color}" fill-opacity="0.85"/>
+      <text x="${cx.toFixed(1)}" y="${labelY}" text-anchor="end" font-size="11" fill="var(--ink-muted)" transform="rotate(-42 ${cx.toFixed(1)} ${labelY})">${row.label}</text>`;
   });
 
-  return `<svg viewBox="0 0 640 ${viewH}" width="100%" height="${Math.min(viewH, 260)}">
-    ${objLine}
-    ${bars.join('\n')}
-  </svg>`;
+  return `<div style="overflow-x:auto;">
+    <svg viewBox="0 0 ${totalW} ${viewH}" width="${totalW}" height="${viewH}" style="display:block;">
+      <line x1="0" y1="${baseline}" x2="${totalW}" y2="${baseline}" stroke="var(--border)"/>
+      ${objLine}
+      ${cols.join('\n')}
+    </svg>
+  </div>`;
 }

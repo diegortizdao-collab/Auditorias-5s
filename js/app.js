@@ -91,6 +91,7 @@ async function router() {
     if (parts.length === 0) return viewSeleccion();
     if (parts[0] === 'dashboard') return viewDashboard();
     if (parts[0] === 'competencia') return viewCompetencia(routeParams);
+    if (parts[0] === 'layouts') return viewLayouts(routeParams);
     if (parts[0] === 'historial') return viewHistorial(routeParams);
     if (parts[0] === 'plan-accion') return viewPlanAccion(routeParams);
     if (parts[0] === 'auditoria' && parts[2] === 'revision') return viewRevision(parts[1]);
@@ -116,9 +117,13 @@ async function viewSeleccion() {
 
   const state = {
     tipo: 'planta', areaId: null, sectorId: null, plantaId: null, uetId: null, uetSectorId: null,
+    // Modalidad: 'normal' | 'competencia' | 'diagnostico'.
     // Competencia anual: mismo puntaje/rúbrica, pero el encabezado de
     // ubicación se completa a mano (incluye subsectores fuera del catálogo).
-    esCompetencia: false, compPlanta: '', compUet: '', compSector: '', compSubsector: '',
+    // Diagnóstico: auditoría de práctica (para entrenarse en cómo auditar) —
+    // usa el catálogo real igual que una normal, pero no cuenta para el
+    // promedio del Dashboard ni de Layouts 5S.
+    modalidad: 'normal', compPlanta: '', compUet: '', compSector: '', compSubsector: '',
   };
   const plantaSuipacha = catalogos.plantas.find((p) => p.nombre === 'Suipacha') || catalogos.plantas[0];
   if (plantaSuipacha) state.plantaId = plantaSuipacha.id;
@@ -141,15 +146,16 @@ async function viewSeleccion() {
           <div class="tipo-block">
             <div class="tipo-block-head">
               <label>Modalidad</label>
-              <div class="hint">Competencia anual entre sectores — mismo puntaje, pero el encabezado se completa a mano</div>
+              <div class="hint">Competencia: anual entre sectores, encabezado a mano · Diagnóstico: auditoría de práctica, no cuenta para el promedio</div>
             </div>
             <div class="tipo-toggle" id="modo-toggle">
-              <button data-modo="normal" class="${!state.esCompetencia ? 'on' : 'off'}">Auditoría normal</button>
-              <button data-modo="competencia" class="${state.esCompetencia ? 'on' : 'off'}">🏆 Competencia</button>
+              <button data-modo="normal" class="${state.modalidad === 'normal' ? 'on' : 'off'}">Auditoría normal</button>
+              <button data-modo="competencia" class="${state.modalidad === 'competencia' ? 'on' : 'off'}">🏆 Competencia</button>
+              <button data-modo="diagnostico" class="${state.modalidad === 'diagnostico' ? 'on' : 'off'}">📝 Diagnóstico</button>
             </div>
           </div>
 
-          ${state.esCompetencia ? `
+          ${state.modalidad === 'competencia' ? `
             <div class="form-grid" style="margin-top:16px;">
               <div class="field"><label>Planta</label><input type="text" id="comp-planta" value="${esc(state.compPlanta)}" placeholder="Ej: Suipacha"></div>
               <div class="field"><label>UET</label><input type="text" id="comp-uet" value="${esc(state.compUet)}" placeholder="Ej: UET 3"></div>
@@ -198,7 +204,7 @@ async function viewSeleccion() {
 
           <div class="new-record-row">
             <button class="new-record-btn" id="btn-nuevo">+ Nuevo registro</button>
-            <div class="hint" id="nuevo-hint">${state.esCompetencia
+            <div class="hint" id="nuevo-hint">${state.modalidad === 'competencia'
               ? 'Completá planta, UET, sector y subsector para habilitar'
               : `Elegí ${state.tipo === 'planta' ? 'planta, UET y sector' : 'un área y un sector'} para habilitar`}</div>
           </div>
@@ -215,6 +221,7 @@ async function viewSeleccion() {
             <a href="#/historial" class="btn btn-secondary" style="text-decoration:none;">🗓 Historial completo</a>
             <a href="#/plan-accion" class="btn btn-secondary" style="text-decoration:none;">📋 Plan de Acción</a>
             <a href="#/competencia" class="btn btn-secondary" style="text-decoration:none;">🏆 Indicadores de Competencia</a>
+            <a href="#/layouts" class="btn btn-secondary" style="text-decoration:none;">🗺 Layouts 5S</a>
             <a href="#/dashboard" class="btn btn-secondary" style="text-decoration:none;">Ver Dashboard →</a>
           </div>
         </div>
@@ -257,10 +264,10 @@ async function viewSeleccion() {
       btn.addEventListener('click', () => { state.tipo = btn.dataset.tipo; render(); });
     });
     document.querySelectorAll('#modo-toggle button').forEach((btn) => {
-      btn.addEventListener('click', () => { state.esCompetencia = btn.dataset.modo === 'competencia'; render(); });
+      btn.addEventListener('click', () => { state.modalidad = btn.dataset.modo; render(); });
     });
 
-    if (state.esCompetencia) {
+    if (state.modalidad === 'competencia') {
       const map = { 'comp-planta': 'compPlanta', 'comp-uet': 'compUet', 'comp-sector': 'compSector', 'comp-subsector': 'compSubsector' };
       Object.entries(map).forEach(([id, key]) => {
         document.getElementById(id).addEventListener('input', (e) => { state[key] = e.target.value; });
@@ -312,7 +319,7 @@ function renderHistRow(a, catalogos) {
   const estadoLbl = a.estado === 'cerrada' ? 'Cerrada' : 'En progreso';
   return `<tr data-id="${a.id}" data-estado="${a.estado}">
     <td>${a.fecha}</td>
-    <td>${TIPO_LABEL[a.audit_type]}</td>
+    <td>${TIPO_LABEL[a.audit_type]}${a.es_diagnostico ? ' · 📝' : ''}</td>
     <td>${esc(ubicacion)}</td>
     <td>${a.puntaje_total ?? '—'}${a.puntaje_objetivo ? ` / obj. ${a.puntaje_objetivo}` : ''}</td>
     <td>${estadoLbl}</td>
@@ -339,6 +346,8 @@ async function viewHistorial(routeParams) {
     sectorId: routeParams.get('sector_id') || '',
     desde: routeParams.get('desde') || '',
     hasta: routeParams.get('hasta') || '',
+    anio: routeParams.get('anio') || '',
+    mes: routeParams.get('mes') || '',
   };
 
   async function render() {
@@ -353,11 +362,15 @@ async function viewHistorial(routeParams) {
       ...(state.sectorId ? { sector_id: state.sectorId } : {}),
       ...(state.desde ? { desde: state.desde } : {}),
       ...(state.hasta ? { hasta: state.hasta } : {}),
+      ...(state.anio ? { anio: state.anio } : {}),
+      ...(state.mes ? { mes: state.mes } : {}),
     };
     const lista = await api.listarAuditorias(params);
     const plantaSel = catalogos.plantas.find((p) => String(p.id) === state.plantaId);
     const uetSel = plantaSel?.uets.find((u) => String(u.id) === state.uetId);
     const areaSel = catalogos.areas.find((ar) => String(ar.id) === state.areaId);
+    const anioActual = new Date().getFullYear();
+    const aniosHistorial = [anioActual, anioActual - 1, anioActual - 2, anioActual - 3];
 
     root.innerHTML = `
       <div class="card">
@@ -383,7 +396,7 @@ async function viewHistorial(routeParams) {
                 ${Object.entries(AUDIT_ESTADO_LABEL).map(([v, l]) => `<option value="${v}" ${state.estado === v ? 'selected' : ''}>${l}</option>`).join('')}
               </select>
             </div>
-            ${state.tipo === 'planta' ? `
+            ${state.tipo !== 'panol' && state.tipo !== 'oficina' ? `
               <div class="field">
                 <label>Planta</label>
                 <select id="hf-planta">
@@ -426,6 +439,20 @@ async function viewHistorial(routeParams) {
                 </select>
               </div>
             ` : ''}
+            <div class="field">
+              <label>Año</label>
+              <select id="hf-anio">
+                <option value="">Todos</option>
+                ${aniosHistorial.map((a) => `<option value="${a}" ${state.anio === String(a) ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Mes</label>
+              <select id="hf-mes">
+                <option value="">Todos</option>
+                ${MES_LABEL.map((m, idx) => `<option value="${idx + 1}" ${state.mes === String(idx + 1) ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
             <div class="field">
               <label>Desde</label>
               <input type="date" id="hf-desde" value="${state.desde}">
@@ -493,13 +520,15 @@ async function viewHistorial(routeParams) {
     if (hfAreaSector) hfAreaSector.addEventListener('change', (e) => { state.sectorId = e.target.value; render(); });
     document.getElementById('hf-desde').addEventListener('change', (e) => { state.desde = e.target.value; render(); });
     document.getElementById('hf-hasta').addEventListener('change', (e) => { state.hasta = e.target.value; render(); });
+    document.getElementById('hf-anio').addEventListener('change', (e) => { state.anio = e.target.value; render(); });
+    document.getElementById('hf-mes').addEventListener('change', (e) => { state.mes = e.target.value; render(); });
   }
 
   await render();
 }
 
 async function crearRegistro(state) {
-  if (state.esCompetencia) {
+  if (state.modalidad === 'competencia') {
     // Competencia anual: el encabezado entero se completa a mano (incluye
     // subsectores que el catálogo general no tiene cargados).
     if (!state.compPlanta || !state.compUet || !state.compSector || !state.compSubsector) {
@@ -507,9 +536,10 @@ async function crearRegistro(state) {
       return;
     }
   } else {
-    // Todo sector productivo cuelga de una UET real (Matricería y
-    // Mantenimiento son UET también), así que planta + UET + sector son los
-    // tres obligatorios para una auditoría de tipo "planta".
+    // Normal y Diagnóstico usan el mismo catálogo real: todo sector
+    // productivo cuelga de una UET (Matricería y Mantenimiento son UET
+    // también), así que planta + UET + sector son los tres obligatorios
+    // para una auditoría de tipo "planta".
     const faltaPlanta = state.tipo === 'planta' && (!state.plantaId || !state.uetId || !state.uetSectorId);
     const faltaArea = state.tipo !== 'planta' && (!state.areaId || !state.sectorId);
     if (faltaPlanta || faltaArea) {
@@ -526,13 +556,14 @@ async function crearRegistro(state) {
       fecha: hoyISO(),
       evaluador,
       responsable: evaluador,
-      ...(state.esCompetencia ? {
+      ...(state.modalidad === 'competencia' ? {
         es_competencia: true,
         comp_planta: state.compPlanta,
         comp_uet: state.compUet,
         comp_sector: state.compSector,
         comp_subsector: state.compSubsector,
       } : {
+        ...(state.modalidad === 'diagnostico' ? { es_diagnostico: true } : {}),
         planta_id: state.plantaId,
         uet_id: state.uetId,
         uet_sector_id: state.uetSectorId,
@@ -540,13 +571,17 @@ async function crearRegistro(state) {
         sector_id: state.sectorId,
       }),
     });
-    toast(state.esCompetencia ? 'Registro de competencia creado' : 'Registro creado');
+    toast(
+      state.modalidad === 'competencia' ? 'Registro de competencia creado'
+      : state.modalidad === 'diagnostico' ? 'Registro de diagnóstico creado'
+      : 'Registro creado'
+    );
     // Si este sector ya tuvo acciones correctivas pendientes en auditorías
     // anteriores, primero se revisan (y se puede puntuar el ítem ahí mismo)
     // antes de pasar a la auditoría en sí. Una competencia no usa el
     // catálogo (planta_id/uet_sector_id quedan NULL), así que nunca tiene
     // plan de acción pendiente que revisar de entrada.
-    const pendientes = state.esCompetencia ? [] : await accionesPendientesDelSector(audit).catch(() => []);
+    const pendientes = state.modalidad === 'competencia' ? [] : await accionesPendientesDelSector(audit).catch(() => []);
     window.location.hash = pendientes.length
       ? `#/auditoria/${audit.id}/revision`
       : `#/auditoria/${audit.id}/formulario`;
@@ -566,7 +601,7 @@ async function viewFormulario(auditId) {
     <div class="card">
       <div class="card-head">
         <h2>Formulario</h2>
-        <div class="sub">${TIPO_LABEL[audit.audit_type]}${audit.es_competencia ? ' · 🏆 Competencia anual' : ''} · encabezado de la auditoría</div>
+        <div class="sub">${TIPO_LABEL[audit.audit_type]}${audit.es_competencia ? ' · 🏆 Competencia anual' : ''}${audit.es_diagnostico ? ' · 📝 Diagnóstico' : ''} · encabezado de la auditoría</div>
         ${!audit.es_competencia ? `<a href="#/auditoria/${auditId}/revision" class="btn btn-secondary" style="text-decoration:none;">📋 Revisar plan de acción anterior</a>` : ''}
       </div>
       <div class="card-body">
@@ -712,7 +747,7 @@ async function viewRevision(auditId) {
       <div class="card">
         <div class="card-head">
           <h2>Revisión de Plan de Acción</h2>
-          <div class="sub">${TIPO_LABEL[audit.audit_type]} · antes de auditar de nuevo, revisá si se cumplieron las acciones de la vez pasada</div>
+          <div class="sub">${TIPO_LABEL[audit.audit_type]}${audit.es_diagnostico ? ' · 📝 Diagnóstico' : ''} · antes de auditar de nuevo, revisá si se cumplieron las acciones de la vez pasada</div>
         </div>
         <div class="card-body">
           ${sinAcciones ? emptyStateHtml('✅', 'No hay acciones pendientes de auditorías anteriores en este sector', 'Podés pasar directo al formulario.') : `
@@ -815,7 +850,7 @@ async function viewEvaluacion(auditId) {
       <div class="card">
         <div class="card-head">
           <h2>Evaluación</h2>
-          <div class="sub">${TIPO_LABEL[audit.audit_type]}${audit.es_competencia ? ' · 🏆 Competencia' : ''} · ${audit.fecha} · Puntaje actual: <b>${totalActual()}</b>${audit.puntaje_objetivo ? ` / objetivo ${audit.puntaje_objetivo}` : ''}</div>
+          <div class="sub">${TIPO_LABEL[audit.audit_type]}${audit.es_competencia ? ' · 🏆 Competencia' : ''}${audit.es_diagnostico ? ' · 📝 Diagnóstico' : ''} · ${audit.fecha} · Puntaje actual: <b>${totalActual()}</b>${audit.puntaje_objetivo ? ` / objetivo ${audit.puntaje_objetivo}` : ''}</div>
           <a href="#/plan-accion?audit_id=${auditId}" class="btn btn-secondary" style="text-decoration:none;">📋 Plan de Acción de esta auditoría</a>
         </div>
         <div class="card-body">
@@ -1114,6 +1149,7 @@ async function viewDashboard() {
           <div class="btn-row">
             <a href="#/plan-accion" class="btn btn-secondary" style="text-decoration:none;">📋 Plan de Acción</a>
             <a href="#/competencia" class="btn btn-secondary" style="text-decoration:none;">🏆 Indicadores de Competencia</a>
+            <a href="#/layouts" class="btn btn-secondary" style="text-decoration:none;">🗺 Layouts 5S</a>
           </div>
         </div>
         <div class="card-body">
@@ -1180,7 +1216,7 @@ async function viewDashboard() {
                 <h3>Puntaje total</h3>
                 <div class="cap">Promedio vs. objetivo del mes actual</div>
                 <div style="display:flex; align-items:baseline; gap:10px; margin-top:18px;">
-                  <div style="font-family:'Barlow Condensed'; font-weight:700; font-size:64px; color:var(--brand);">${dash.puntaje.promedio.toFixed(1)}</div>
+                  <div style="font-family:'Inter'; font-weight:800; font-size:64px; color:var(--brand);">${dash.puntaje.promedio.toFixed(1)}</div>
                   <div style="color:var(--ink-muted); font-size:15px;">/ 100</div>
                 </div>
                 ${dash.puntaje.objetivo_mes_actual !== null ? statusPill(dash.puntaje.promedio, dash.puntaje.objetivo_mes_actual) : ''}
@@ -1339,7 +1375,7 @@ async function viewCompetencia(routeParams) {
                 <h3>Puntaje total</h3>
                 <div class="cap">Promedio entre las auditorías de competencia filtradas</div>
                 <div style="display:flex; align-items:baseline; gap:10px; margin-top:18px;">
-                  <div style="font-family:'Barlow Condensed'; font-weight:700; font-size:64px; color:var(--brand);">${ind.puntaje.promedio.toFixed(1)}</div>
+                  <div style="font-family:'Inter'; font-weight:800; font-size:64px; color:var(--brand);">${ind.puntaje.promedio.toFixed(1)}</div>
                   <div style="color:var(--ink-muted); font-size:15px;">/ 100</div>
                 </div>
                 <div style="margin-top:22px; display:flex; flex-direction:column; gap:10px;">
@@ -1376,6 +1412,155 @@ async function viewCompetencia(routeParams) {
 }
 
 // ===========================================================================
+// Screen · Layouts 5S (recordatorio visual mensual por sector — ver GET
+// /layouts). Arma un tablero zonificado por UET/grupo a partir del mismo
+// catálogo real que ya usan las auditorías de planta: cada sector es un
+// mosaico coloreado según el resultado del mes elegido (verde/amarillo/rojo
+// contra el objetivo, igual que el Dashboard) o gris rayado si todavía no
+// tiene auditoría cargada ese mes — el recordatorio pedido. No traza el
+// plano en píxeles como el PDF de referencia, pero agrupa y colorea cada
+// sector/UET/subgrupo tal como está cargado hoy en la base, así que se
+// actualiza solo si el catálogo cambia (sin tocar código).
+// ===========================================================================
+async function viewLayouts(routeParams) {
+  setNav([{ label: 'Auditorías 5S', href: '/' }, { label: 'Layouts 5S', href: '/layouts' }]);
+  root.innerHTML = loadingHtml();
+
+  const catalogos = await getCatalogos();
+  const plantas = catalogos.plantas || [];
+  const hoy = new Date();
+
+  const state = {
+    plantaId: routeParams.get('planta_id') || String((plantas[0] || {}).id || ''),
+    anio: Number(routeParams.get('anio')) || hoy.getFullYear(),
+    mes: Number(routeParams.get('mes')) || hoy.getMonth() + 1,
+  };
+
+  async function render() {
+    if (!state.plantaId) {
+      root.innerHTML = `<div class="card"><div class="card-body">${emptyStateHtml('🗺', 'No hay plantas cargadas', 'Cargá al menos una planta en el catálogo para usar esta pantalla.')}</div></div>`;
+      return;
+    }
+
+    const planta = plantas.find((p) => String(p.id) === String(state.plantaId));
+    const data = await api.layouts({ planta_id: state.plantaId, anio: state.anio, mes: state.mes });
+    // Si todavía no se cargó el objetivo del mes en monthly_targets, se usa
+    // 75/100 como referencia (el mismo valor fijo que trae el plano en papel).
+    const objetivo = data.objetivo ?? 75;
+    const porSector = new Map((data.sectores || []).map((s) => [String(s.uet_sector_id), s]));
+    const todosLosSectores = planta.uet_sectores || [];
+
+    function estadoDe(sectorId) {
+      const row = porSector.get(String(sectorId));
+      if (!row || !row.cantidad) return { cls: 'pendiente', txt: 'Sin auditar este mes' };
+      const diff = row.promedio - objetivo;
+      const cls = diff >= 0 ? 'good' : diff >= -10 ? 'warning' : 'critical';
+      const extra = row.cantidad > 1 ? ` (prom. de ${row.cantidad})` : '';
+      return { cls, txt: `${row.promedio.toFixed(1)} / ${objetivo}${extra}` };
+    }
+
+    const pendientes = todosLosSectores.filter((s) => {
+      const row = porSector.get(String(s.id));
+      return !row || !row.cantidad;
+    });
+
+    function tileHtml(sector) {
+      const estado = estadoDe(sector.id);
+      const href = `#/historial?tipo=planta&planta_id=${planta.id}&uet_sector_id=${sector.id}`;
+      return `<a class="layout-sector-tile status-${estado.cls}" href="${href}" title="Ver historial de ${esc(sector.nombre)}">
+        <span class="nombre">${esc(sector.nombre)}</span>
+        <span class="dato">${esc(estado.txt)}</span>
+      </a>`;
+    }
+
+    function panelHtml(uet) {
+      const sectoresDeUet = todosLosSectores.filter((s) => s.uet_id === uet.id);
+      if (!sectoresDeUet.length) return '';
+      const sinGrupo = sectoresDeUet.filter((s) => !s.grupo_id);
+      const clusters = (uet.grupos || [])
+        .map((g) => ({ g, sectores: sectoresDeUet.filter((s) => s.grupo_id === g.id) }))
+        .filter((c) => c.sectores.length);
+      return `
+        <div class="layout-uet-panel">
+          <div class="uet-head">${esc(uet.nombre)}</div>
+          <div class="uet-body">
+            ${clusters.map((c) => `
+              <div class="layout-grupo">
+                <div class="grupo-label">${esc(c.g.nombre)}</div>
+                <div class="tiles">${c.sectores.map(tileHtml).join('')}</div>
+              </div>
+            `).join('')}
+            ${sinGrupo.length ? `<div class="layout-sueltos"><div class="tiles">${sinGrupo.map(tileHtml).join('')}</div></div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    const uets = (planta.uets || []).slice().sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+
+    root.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>🗺 Layouts 5S</h2>
+            <div class="sub">Plano zonificado por UET y sector, coloreado según el resultado del mes — para detectar de un vistazo qué sectores todavía no se auditaron</div>
+          </div>
+          <div class="btn-row">
+            <a href="#/dashboard" class="btn btn-secondary" style="text-decoration:none;">Ver Dashboard →</a>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="dash-filters">
+            <div class="field">
+              <label>Planta</label>
+              <select id="ly-planta">
+                ${plantas.map((p) => `<option value="${p.id}" ${String(p.id) === String(state.plantaId) ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Año</label>
+              <select id="ly-anio">
+                ${[hoy.getFullYear(), hoy.getFullYear() - 1, hoy.getFullYear() - 2].map((a) => `<option value="${a}" ${a === state.anio ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Mes</label>
+              <select id="ly-mes">
+                ${MES_LABEL.map((m, idx) => `<option value="${idx + 1}" ${idx + 1 === state.mes ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
+            <div class="hint">Objetivo del mes: <b>${objetivo}</b>/100${data.objetivo === null ? ' (sin objetivo cargado — se usa 75 de referencia)' : ''}</div>
+          </div>
+
+          ${pendientes.length ? `
+            <div class="layout-resumen pendiente">⚠ ${pendientes.length} de ${todosLosSectores.length} sectores todavía sin auditar en ${MES_LABEL[state.mes - 1]} ${state.anio}</div>
+          ` : `
+            <div class="layout-resumen ok">✅ Todos los sectores de ${esc(planta.nombre)} ya tienen auditoría cargada en ${MES_LABEL[state.mes - 1]} ${state.anio}</div>
+          `}
+
+          <div class="layout-plan">
+            ${uets.map(panelHtml).join('') || emptyStateHtml('🗺', 'Sin UET cargadas para esta planta', '')}
+          </div>
+
+          <div class="layout-legend">
+            <span class="sw"><span class="dot" style="background:var(--good);"></span> Cumple objetivo</span>
+            <span class="sw"><span class="dot" style="background:var(--warning);"></span> Cerca (dentro de 10 pts)</span>
+            <span class="sw"><span class="dot" style="background:var(--critical);"></span> Por debajo del objetivo</span>
+            <span class="sw"><span class="dot" style="background:var(--surface-sunken); border:1px solid var(--border);"></span> Sin auditar este mes</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('ly-planta').addEventListener('change', (e) => { state.plantaId = e.target.value; render(); });
+    document.getElementById('ly-anio').addEventListener('change', (e) => { state.anio = Number(e.target.value); render(); });
+    document.getElementById('ly-mes').addEventListener('change', (e) => { state.mes = Number(e.target.value); render(); });
+  }
+
+  await safeRun(render, 'No se pudo cargar la pantalla de Layouts 5S');
+}
+
+// ===========================================================================
 // Screen · Plan de Acción (independiente de la solapa de Evaluación)
 // ===========================================================================
 const ESTADO_LABEL = { abierta: 'Abierta', en_proceso: 'En proceso', cerrada: 'Cerrada' };
@@ -1389,8 +1574,11 @@ async function viewPlanAccion(routeParams) {
     estado: routeParams.get('estado') || '',
     tipo: routeParams.get('tipo') || '',
     plantaId: routeParams.get('planta_id') || '',
+    uetId: routeParams.get('uet_id') || '',
     uetSectorId: routeParams.get('uet_sector_id') || '',
     auditId: routeParams.get('audit_id') || '',
+    anio: routeParams.get('anio') || '',
+    mes: routeParams.get('mes') || '',
   };
 
   async function render() {
@@ -1398,11 +1586,16 @@ async function viewPlanAccion(routeParams) {
       ...(state.estado ? { estado: state.estado } : {}),
       ...(state.tipo ? { audit_type: state.tipo } : {}),
       ...(state.plantaId ? { planta_id: state.plantaId } : {}),
+      ...(state.uetId ? { uet_id: state.uetId } : {}),
       ...(state.uetSectorId ? { uet_sector_id: state.uetSectorId } : {}),
       ...(state.auditId ? { audit_id: state.auditId } : {}),
+      ...(state.anio ? { anio: state.anio } : {}),
+      ...(state.mes ? { mes: state.mes } : {}),
     };
     const lista = await api.listarPlanAccion(params);
     const plantaSel = catalogos.plantas.find((p) => String(p.id) === state.plantaId);
+    const anioActualPA = new Date().getFullYear();
+    const aniosPlanAccion = [anioActualPA, anioActualPA - 1, anioActualPA - 2, anioActualPA - 3];
 
     root.innerHTML = `
       <div class="card">
@@ -1441,13 +1634,34 @@ async function viewPlanAccion(routeParams) {
                 </select>
               </div>
               <div class="field">
+                <label>UET</label>
+                <select id="pf-uet" ${state.plantaId ? '' : 'disabled'}>
+                  <option value="">${state.plantaId ? 'Todas' : 'Elegí primero la planta'}</option>
+                  ${(plantaSel?.uets || []).map((u) => `<option value="${u.id}" ${state.uetId === String(u.id) ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
                 <label>Sector</label>
                 <select id="pf-sector">
                   <option value="">Todos</option>
-                  ${(plantaSel?.uet_sectores || []).map((s) => `<option value="${s.id}" ${state.uetSectorId === String(s.id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}
+                  ${(plantaSel?.uet_sectores || []).filter((s) => !state.uetId || s.uet_id === Number(state.uetId)).map((s) => `<option value="${s.id}" ${state.uetSectorId === String(s.id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}
                 </select>
               </div>
             ` : ''}
+            <div class="field">
+              <label>Año</label>
+              <select id="pf-anio">
+                <option value="">Todos</option>
+                ${aniosPlanAccion.map((a) => `<option value="${a}" ${state.anio === String(a) ? 'selected' : ''}>${a}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Mes</label>
+              <select id="pf-mes">
+                <option value="">Todos</option>
+                ${MES_LABEL.map((m, idx) => `<option value="${idx + 1}" ${state.mes === String(idx + 1) ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
+            </div>
           </div>
 
           <div class="plan-count">${lista.length} ${lista.length === 1 ? 'acción' : 'acciones'}</div>
@@ -1466,7 +1680,7 @@ async function viewPlanAccion(routeParams) {
                     <tr data-accion="${a.id}">
                       <td>
                         <a href="#/auditoria/${a.audit_id}/evaluacion" style="color:var(--brand-strong); font-weight:600; text-decoration:none;">${a.audit_fecha}</a>
-                        <div class="ubic">${esc([TIPO_LABEL[a.audit_type], a.planta_nombre, a.sector_nombre].filter(Boolean).join(' · ') || '—')}</div>
+                        <div class="ubic">${esc([TIPO_LABEL[a.audit_type], a.planta_nombre, a.sector_nombre].filter(Boolean).join(' · ') || '—')}${a.es_diagnostico ? ' · 📝' : ''}</div>
                       </td>
                       <td>${esc(a.item_nombre || '—')}</td>
                       <td><span class="accion-origen ${a.origen}">${a.origen === 'ia' ? '🤖 IA' : '✋ Manual'}</span></td>
@@ -1493,12 +1707,16 @@ async function viewPlanAccion(routeParams) {
 
     document.getElementById('pf-estado').addEventListener('change', (e) => { state.estado = e.target.value; render(); });
     document.getElementById('pf-tipo').addEventListener('change', (e) => {
-      state.tipo = e.target.value; state.plantaId = ''; state.uetSectorId = ''; render();
+      state.tipo = e.target.value; state.plantaId = ''; state.uetId = ''; state.uetSectorId = ''; render();
     });
     const pfPlanta = document.getElementById('pf-planta');
-    if (pfPlanta) pfPlanta.addEventListener('change', (e) => { state.plantaId = e.target.value; state.uetSectorId = ''; render(); });
+    if (pfPlanta) pfPlanta.addEventListener('change', (e) => { state.plantaId = e.target.value; state.uetId = ''; state.uetSectorId = ''; render(); });
+    const pfUet = document.getElementById('pf-uet');
+    if (pfUet) pfUet.addEventListener('change', (e) => { state.uetId = e.target.value; state.uetSectorId = ''; render(); });
     const pfSector = document.getElementById('pf-sector');
     if (pfSector) pfSector.addEventListener('change', (e) => { state.uetSectorId = e.target.value; render(); });
+    document.getElementById('pf-anio').addEventListener('change', (e) => { state.anio = e.target.value; render(); });
+    document.getElementById('pf-mes').addEventListener('change', (e) => { state.mes = e.target.value; render(); });
 
     document.querySelectorAll('.plan-table .accion-estado').forEach((sel) => {
       sel.addEventListener('change', async () => {
@@ -1540,9 +1758,23 @@ async function viewInforme(auditId) {
     ? [audit.comp_sector, audit.comp_subsector].filter(Boolean).join(' · ')
     : (audit.uet_sector_nombre || audit.sector_nombre || '—');
 
+  // hasAny / radarAuditoria: se calculan una sola vez acá (antes estaban
+  // sólo dentro de tabla()) porque la vista imprimible de "🖨 Imprimir
+  // informe" también los necesita, para el encabezado y el radar 5S.
+  const hasAny = audit.categorias.some((c) => c.items.some((it) => it.score !== null && it.score !== undefined));
+  // Mismo cálculo que hace el backend para el radar del Dashboard
+  // (AVG(100*logrado/maximo), maximo=5 por ítem) pero para esta única
+  // auditoría en vez de promediar varias.
+  const radarAuditoria = audit.categorias.map((cat) => {
+    const known = cat.items.every((it) => it.score !== null && it.score !== undefined);
+    const maxPts = cat.items.length * 5;
+    const logrado = cat.items.reduce((s, it) => s + (it.score || 0), 0);
+    return { tag: cat.tag, pct: known && maxPts ? Math.round((100 * logrado) / maxPts) : null };
+  });
+
   function tabla() {
     const rows = [];
-    rows.push(`<tr class="xls-banner"><td colspan="7">${TITLES[audit.audit_type]}${audit.es_competencia ? ' — COMPETENCIA' : ''}</td></tr>`);
+    rows.push(`<tr class="xls-banner"><td colspan="7">${TITLES[audit.audit_type]}${audit.es_competencia ? ' — COMPETENCIA' : ''}${audit.es_diagnostico ? ' — DIAGNÓSTICO' : ''}</td></tr>`);
     rows.push(`<tr><td colspan="2" class="xls-field-label">FECHA</td><td colspan="2" class="xls-field-value">${audit.fecha}</td><td class="xls-field-label">EVALUADOR</td><td colspan="2" class="xls-field-value">${esc(audit.evaluador)}</td></tr>`);
     rows.push(`<tr><td colspan="2" class="xls-field-label">PLANTA</td><td colspan="2" class="xls-field-value">${esc(plantaTxt || '—')}</td><td class="xls-field-label">SUPERVISOR - LÍDER</td><td colspan="2" class="xls-field-value">${esc(audit.supervisor_lider || '—')}</td></tr>`);
     rows.push(`<tr><td colspan="2" class="xls-field-label">SECTOR</td><td colspan="2" class="xls-field-value">${esc(sectorTxt || '—')}</td><td class="xls-field-label">JEFE - GERENTE</td><td colspan="2" class="xls-field-value">${esc(audit.jefe_gerente || '—')}</td></tr>`);
@@ -1566,7 +1798,6 @@ async function viewInforme(auditId) {
       rows.push(`<tr class="xls-subtotal"><td colspan="6">SUB-TOTAL &quot;${cat.tag}&quot;</td><td class="xls-pts">${known ? subtotal : '—'}</td></tr>`);
     }
 
-    const hasAny = audit.categorias.some((c) => c.items.some((it) => it.score !== null && it.score !== undefined));
     rows.push(`<tr class="xls-footer">
       <td colspan="2">PUNTAJE OBJETIVO:<br><span class="fval">${audit.puntaje_objetivo ?? '—'}</span></td>
       <td colspan="2">REVISIÓN: <span class="fval">${audit.revision ?? 1}</span><br>RESPONSABLE: <span class="fval">${esc(audit.responsable || audit.evaluador)}</span></td>
@@ -1578,6 +1809,40 @@ async function viewInforme(auditId) {
 
   const fotos = audit.categorias.flatMap((c) => c.items.flatMap((it) => (it.fotos || []).map((f) => ({ ...f, item: it.nombre }))));
   const acciones = audit.categorias.flatMap((c) => c.items.flatMap((it) => (it.acciones || []).map((a) => ({ ...a, item_nombre: it.nombre, cat_tag: c.tag }))));
+
+  // Vista imprimible (botón "🖨 Imprimir informe"): complementa al .xlsx —
+  // no lo reemplaza. Muestra el encabezado, el radar 5S de ESTA auditoría
+  // (calculado client-side con el mismo criterio que usa el backend para
+  // el radar del Dashboard) y cada ítem puntuado con su comentario y sus
+  // fotos insertadas en línea, para poder leerlo/imprimirlo de un vistazo
+  // sin tener que abrir el Excel.
+  function vistaImprimibleHtml() {
+    return `
+      <h2 style="margin-bottom:2px;">Informe 5S — ${TITLES[audit.audit_type]}</h2>
+      <div class="sub" style="margin-bottom:4px;">${esc(plantaTxt || '—')} · ${esc(sectorTxt || '—')}</div>
+      <div class="sub" style="margin-bottom:18px;">
+        Fecha: ${audit.fecha} · Evaluador: ${esc(audit.evaluador || '—')}${hasAny ? ` · Puntaje: ${audit.puntaje_total} / ${audit.puntaje_objetivo ?? '—'}` : ''}${audit.es_competencia ? ' · 🏆 Competencia' : ''}${audit.es_diagnostico ? ' · 📝 Diagnóstico' : ''}
+      </div>
+      <div class="informe-print-radar">${generateRadarSVG(radarAuditoria)}</div>
+      ${audit.categorias.map((cat) => `
+        <h3 class="informe-print-cat">&quot;${esc(cat.tag)}&quot; — ${esc(cat.label)}</h3>
+        ${cat.items.map((item) => `
+          <div class="informe-print-item">
+            <div class="informe-print-item-head">
+              <b>${esc(item.nombre)}</b>
+              <span class="informe-print-score">${item.score ?? '—'} / 5</span>
+            </div>
+            ${item.comentario ? `<div class="informe-print-comentario">${esc(item.comentario)}</div>` : ''}
+            ${(item.fotos || []).length ? `
+              <div class="informe-print-fotos">
+                ${item.fotos.map((f) => `<img src="${api.urlFoto(f.url)}" alt="Foto — ${esc(item.nombre)}">`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      `).join('')}
+    `;
+  }
 
   function tablaAcciones() {
     if (!acciones.length) {
@@ -1614,28 +1879,47 @@ async function viewInforme(auditId) {
   root.innerHTML = `
     <div class="card">
       <div class="card-head">
-        <h2>Informe</h2>
-        <div class="sub">${audit.es_competencia ? '🏆 Competencia anual · ' : ''}Réplica exacta de la solapa "8. Auditoría 5S y KPI"</div>
+        <div>
+          <h2>Informe</h2>
+          <div class="sub">${audit.es_competencia ? '🏆 Competencia anual · ' : ''}${audit.es_diagnostico ? '📝 Diagnóstico · ' : ''}Réplica exacta de la solapa "8. Auditoría 5S y KPI"</div>
+        </div>
+        <div class="btn-row no-print">
+          <button class="btn btn-secondary" id="btn-imprimir-informe">🖨 Imprimir informe</button>
+        </div>
       </div>
       <div class="card-body">
-        <div class="imprimible-note"><b>Hoja 1</b> — este cuadro es el que exige la norma. Se genera 1:1 desde los datos cargados.</div>
-        <div class="xls-wrap">${tabla()}</div>
+        <div class="no-print">
+          <div class="imprimible-note"><b>Hoja 1</b> — este cuadro es el que exige la norma. Se genera 1:1 desde los datos cargados.</div>
+          <div class="xls-wrap">${tabla()}</div>
 
-        <h3 style="margin-top:24px;">Hoja 2 · Fotos</h3>
-        <div class="photo-grid">
-          ${fotos.length ? fotos.map((f) => `<div class="photo-tile" style="background-image:url('${api.urlFoto(f.url)}'); background-size:cover;"></div>`).join('') : `<div class="photo-tile">Sin fotos</div>`}
+          <h3 style="margin-top:24px;">Hoja 2 · Fotos</h3>
+          <div class="photo-grid">
+            ${fotos.length ? fotos.map((f) => `<div class="photo-tile" style="background-image:url('${api.urlFoto(f.url)}'); background-size:cover;"></div>`).join('') : `<div class="photo-tile">Sin fotos</div>`}
+          </div>
+
+          <h3 style="margin-top:24px;">Hoja 3 · Plan de Acción</h3>
+          ${tablaAcciones()}
+
+          <div class="informe-acciones">
+            <button class="download-btn" id="btn-descargar">⭳ Descargar .xlsx</button>
+            <button class="email-btn" id="btn-enviar-correo">✉ Enviar por correo</button>
+          </div>
         </div>
 
-        <h3 style="margin-top:24px;">Hoja 3 · Plan de Acción</h3>
-        ${tablaAcciones()}
-
-        <div class="informe-acciones">
-          <button class="download-btn" id="btn-descargar">⭳ Descargar .xlsx</button>
-          <button class="email-btn" id="btn-enviar-correo">✉ Enviar por correo</button>
-        </div>
+        <div class="print-title" style="display:none;">${vistaImprimibleHtml()}</div>
       </div>
     </div>
   `;
+
+  document.getElementById('btn-imprimir-informe').addEventListener('click', () => {
+    // Mismo patrón que "🖨 Imprimir indicadores" en Competencia: se arma
+    // una vista imprimible fija (.print-title) y se oculta el resto de la
+    // UI (.no-print) sólo durante window.print(), vía @media print en CSS.
+    const titulo = document.querySelector('.print-title');
+    titulo.style.display = 'block';
+    window.print();
+    titulo.style.display = 'none';
+  });
 
   document.querySelectorAll('.plan-table .accion-estado').forEach((sel) => {
     sel.addEventListener('change', async () => {

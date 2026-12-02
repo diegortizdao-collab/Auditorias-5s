@@ -33,15 +33,22 @@ que el CORS deje pasar los pedidos del frontend ya publicado.
 ## Estructura
 
 - `index.html` — shell de la app (topbar, navegación, `<main>`).
-- `css/style.css` — mismo sistema de diseño ya validado en el preview
-  (paleta celeste Escorial, Barlow Condensed + IBM Plex Sans/Mono).
+- `css/style.css` — sistema de diseño con el mismo lenguaje visual que
+  "Evaluación RDP · Escorial" (Inter, fondo lavanda, header índigo, tarjetas
+  muy redondeadas), manteniendo los colores semáforo (verde/amarillo/rojo)
+  ya validados para puntajes y estados. Todo pasa por variables CSS
+  (`:root` + modo oscuro), así que un cambio de paleta no requiere tocar
+  selector por selector.
 - `js/config.js` — URL de la API.
 - `js/api.js` — wrapper de `fetch` para cada endpoint.
 - `js/app.js` — router (hash) + las pantallas (Selección, Formulario,
-  Evaluación, Dashboard, Informe, Plan de Acción, Historial).
+  Evaluación, Dashboard, Informe, Plan de Acción, Historial, Competencia,
+  Layouts 5S).
 - `js/charts.js` — genera los SVG de radar / evolución / comparativo con
   datos reales (misma geometría que el preview de diseño, ahora calculada
-  dinámicamente).
+  dinámicamente). El comparativo (por sector/UET/planta) es en **columnas
+  verticales** de ancho fijo, con scroll horizontal cuando hay muchas
+  entradas — en vez de achicarlas hasta volverlas ilegibles.
 - `js/xlsx-export.js` — genera el Informe en `.xlsx`: Hoja 1 (réplica exacta
   de la solapa "8. Auditoría 5S y KPI") + hoja "Fotos" (cada foto cargada,
   incrustada de verdad, no como link — se descarga de R2 y se normaliza a
@@ -100,31 +107,62 @@ que el CORS deje pasar los pedidos del frontend ya publicado.
    adjuntar el archivo recién descargado. No hay envío automático ni
    servidor de correo de por medio — por eso no requiere dominio propio ni
    configuración adicional; el usuario decide si finalmente lo manda, y
-   puede editar el borrador o cancelarlo antes de enviar.
+   puede editar el borrador o cancelarlo antes de enviar. Además hay un
+   botón **"🖨 Imprimir informe"** (arriba a la derecha, mismo mecanismo de
+   `window.print()` que "Imprimir indicadores" en Competencia): arma una
+   vista imprimible con el encabezado, el **radar 5S de esa auditoría**
+   puntual (calculado al vuelo con el mismo criterio que el radar del
+   Dashboard), y cada ítem puntuado con su comentario y su(s) foto(s)
+   insertada(s) en línea — para leer o repartir en papel sin abrir el
+   `.xlsx`. Es un complemento: la Hoja 1 / Fotos / Plan de Acción del Excel
+   siguen intactas y se descargan igual que antes.
 6. **Dashboard** — filtrable por tipo / planta / UET / sector / año / mes
    ("Todos" en año o mes promedia todas las fechas). El radar y el puntaje
    total muestran el **promedio** de todas las auditorías que matchean el
    segmentador elegido (no solo la última — con un dato de contexto aparte,
    "Última auditoría", para saber quién la hizo y cuándo), la evolución
    mensual sigue siendo Objetivo vs. Auditado para un año puntual, y hay tres
-   comparativos (todos como promedio, no como última auditoría): por
-   sector, por UET y por planta.
+   comparativos (todos como promedio, no como última auditoría, y en
+   **columnas verticales** con scroll horizontal si hay muchas entradas):
+   por sector, por UET y por planta. Desde acá hay accesos directos a
+   **Plan de Acción**, **Indicadores de Competencia** y **Layouts 5S**.
 7. **Plan de Acción** — pantalla independiente de la Evaluación (accesible
    desde Selección, Dashboard y desde cada Evaluación) con todas las
    acciones —sugeridas por IA y manuales— de todas las auditorías, marcadas
    con su origen (🤖 IA / ✋ Manual). Se filtra por estado (abierta / en
-   proceso / cerrada), tipo, planta y sector, y el estado de cada acción se
-   puede cambiar ahí mismo, sin entrar a la auditoría.
+   proceso / cerrada), tipo, y el mismo segmentador que el Dashboard
+   (planta → UET → sector, año, mes) — para ver de un vistazo las acciones
+   de un sector puntual y cómo viene su gestión. El estado de cada acción
+   se puede cambiar ahí mismo, sin entrar a la auditoría.
 8. **Historial** — la tabla de "Auditorías recientes" en Selección muestra
    solo las últimas 10 (para que esa pantalla cargue rápido); un link
    "🗓 Historial completo" lleva a `#/historial`, que trae **todas** las
    auditorías cargadas (sin tope, hasta el máximo de 500 que admite la API
    por consulta) con los mismos filtros que Plan de Acción: tipo, estado,
-   y en cascada real Planta → UET → Sector (o Área → Sector para Pañol /
-   Oficina), más rango de fechas (Desde / Hasta). Reutiliza el mismo
-   `GET /auditorias` de siempre — no hubo que tocar la API.
+   el segmentador de **Planta → UET → Sector** (o Área → Sector para
+   Pañol / Oficina) y, como en el Dashboard, **año y mes**, más rango de
+   fechas (Desde / Hasta). El segmentador de
+   Planta se ve siempre que el tipo elegido no sea explícitamente Pañol u
+   Oficina (es decir, también con "Tipo: Todos"), para poder acotar por
+   planta sin tener que elegir primero el tipo — así es más fácil ubicar
+   los puntos de auditoría de una planta puntual. Reutiliza el mismo
+   `GET /auditorias` de siempre — el filtro de ubicación no tocó la API, el
+   de año/mes sí (mismo patrón `anio`/`mes` que ya usaba el Dashboard).
 
-9. **Competencia anual** — competencia anual entre sectores y subsectores de
+9. **Modalidad** — en Selección, además del tipo (Pañol / Planta / Oficina),
+   hay un toggle de **Modalidad** con tres opciones:
+   - **Auditoría normal** — la de siempre.
+   - **🏆 Competencia** — ver punto 10.
+   - **📝 Diagnóstico** — pensada para cuando alguien recién se está
+     entrenando en cómo auditar. Usa el catálogo real (Planta → UET →
+     Sector) igual que una auditoría normal, pero queda marcada con el
+     badge **"📝 Diagnóstico"** y el backend la **excluye del promedio**
+     del Dashboard y de Layouts 5S — así las ~2 auditorías "reales" por
+     sector y mes no se ven alteradas por una práctica. A diferencia de
+     Competencia, **sí sigue apareciendo** en Auditorías recientes,
+     Historial y Plan de Acción (con el badge bien visible) — la idea es
+     que quede un registro de que se practicó, no que desaparezca.
+10. **Competencia anual** — competencia anual entre sectores y subsectores de
    la planta (unas 3 auditorías por año). Se elige en Selección con el
    toggle "🏆 Competencia": usa la misma rúbrica/puntaje que una auditoría
    normal del mismo tipo, pero **todo el encabezado de ubicación se completa
@@ -141,6 +179,23 @@ que el CORS deje pasar los pedidos del frontend ya publicado.
    ocultando el resto de la interfaz. El Informe de cada auditoría de
    competencia es el mismo de siempre, mostrando la ubicación cargada a mano
    en los campos PLANTA / SECTOR.
+11. **Layouts 5S** — solapa `#/layouts` (accesible desde Selección y desde
+    el Dashboard) pensada como recordatorio visual de qué sectores todavía
+    no se auditaron en el mes. Arma un tablero zonificado por UET/grupo con
+    el mismo catálogo real (Planta → UET → Sector) que usa el resto de la
+    app — no un plano en píxeles calcado del PDF de referencia, así que si
+    el catálogo cambia (un sector nuevo, un grupo renombrado) el layout se
+    actualiza solo, sin tocar código. Cada sector es un mosaico que se
+    colorea según el **promedio del mes** elegido contra el objetivo real
+    de ese mes/tipo (`monthly_targets`, con 75 como respaldo si no hay
+    fila cargada): verde si cumple, amarillo si está dentro de 10 puntos,
+    rojo si está por debajo, o gris rayado **"Sin auditar este mes"** si
+    todavía no tiene ninguna auditoría cargada ese mes — el recordatorio
+    que se pidió. Arriba hay un banner de resumen ("N de M sectores
+    todavía sin auditar") y filtros de Planta / Año / Mes. Clickear un
+    sector lleva directo al Historial filtrado por ese sector. Las
+    auditorías de Competencia y Diagnóstico quedan excluidas del promedio
+    (mismo criterio que el Dashboard).
 
 Sin login (v1): cualquiera con el link puede cargar y ver auditorías.
 

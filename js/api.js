@@ -53,6 +53,11 @@ export const api = {
     return request(`/competencia${qs ? `?${qs}` : ''}`);
   },
 
+  layouts: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/layouts${qs ? `?${qs}` : ''}`);
+  },
+
   listarPlanAccion: (params = {}) => {
     const qs = new URLSearchParams(params).toString();
     return request(`/plan-accion${qs ? `?${qs}` : ''}`);
