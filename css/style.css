@@ -4,6 +4,7 @@
      de Barlow Condensed/IBM Plex. Los colores semáforo (good/warning/
      critical) quedan igual — ya validados para el puntaje 5S. */
   @import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&display=swap');
 
   :root{
     --bg:#EEF2FF;
@@ -664,44 +665,131 @@
   }
 
   /* --- Inicio · portada de la app (viewInicio, pantalla "/") ---
-     Mismo lenguaje visual que el header fijo (--header-dark, acento
-     --brand-orange), pero como hero de bienvenida con accesos directos a
-     las pantallas más usadas. Colores fijos (no depende de tema claro/
-     oscuro) porque es una pieza de marca, igual que .topbar. */
+     Tablero de control: tipografía técnica (IBM Plex Mono) + fondo
+     carbón/azul profundo + acento naranja de marca, con un carrusel de
+     los layouts reales (Suipacha / 25 de Mayo) a pantalla completa en la
+     columna derecha — a tono con que las 5S son una herramienta de
+     gestión visual. Colores fijos (no depende de tema claro/oscuro)
+     porque es una pieza de marca, igual que .topbar. */
   .home-hero{
-    position:relative; overflow:hidden; border-radius:var(--radius-lg);
+    position:relative; overflow:hidden; border-radius:0;
+    width:100vw; margin:-20px calc(50% - 50vw) -40px;
     background:
       radial-gradient(900px 380px at 85% -10%, rgba(255,255,255,.08), transparent 60%),
       linear-gradient(135deg, #0F1A45 0%, var(--header-dark) 45%, #0D2C63 75%, #0F1A45 100%);
-    color:#fff; padding:40px 28px 34px; text-align:center;
-    box-shadow:var(--shadow);
+    color:#fff; box-shadow:var(--shadow);
   }
-  .home-hero-waves{ position:absolute; inset:0; width:100%; height:100%; opacity:.9; }
-  .home-hero-inner{ position:relative; z-index:2; }
-  .home-hero-logos{ display:flex; align-items:center; justify-content:center; gap:18px; margin-bottom:16px; }
-  .home-hero-logos img{ display:block; }
-  .home-hero-logos .spe-logo{ height:64px; width:auto; filter:drop-shadow(0 6px 16px rgba(0,0,0,.35)); }
-  .home-hero-logos .s5-logo{ height:74px; width:auto; border-radius:50%; background:#fff; padding:3px; box-shadow:0 6px 16px rgba(0,0,0,.35); }
-  .home-hero-rule{ width:260px; border:none; border-top:2px dotted rgba(255,255,255,.5); margin:0 auto 18px; }
+  .home-hero-grid-bg{
+    position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size:28px 28px;
+    -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25));
+    mask-image:linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25));
+  }
+  .home-hero-inner{
+    position:relative; z-index:2;
+    display:grid; grid-template-columns:1.15fr .85fr; gap:0; align-items:stretch;
+    min-height:420px;
+  }
+  .home-hero-main{ padding:44px 32px 32px clamp(24px, 6vw, 72px); }
+  .home-hero-top{ display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+  .home-hero-top .s5-logo{
+    height:34px; width:34px; flex:none; border-radius:50%;
+    background:#fff; padding:2px; box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
   .home-hero-eyebrow{
-    font-size:13px; font-weight:700; letter-spacing:2.5px; text-transform:uppercase;
-    color:#F2B36B; margin-bottom:8px;
+    font-family:'IBM Plex Mono', monospace; font-size:11px; font-weight:600;
+    letter-spacing:1.6px; text-transform:uppercase; color:#F2B36B; line-height:1.5;
   }
-  .home-hero h1{ font-size:34px; font-weight:800; margin:0 0 6px; letter-spacing:.2px; }
-  .home-hero .sub{ font-size:15px; font-weight:600; color:#DCE4FA; }
+  .home-hero-title{ font-family:'IBM Plex Mono', monospace; margin:0 0 14px; line-height:.92; }
+  .home-hero-title .line-1{ display:block; font-size:40px; font-weight:600; color:#F5F7FC; letter-spacing:-.5px; }
+  .home-hero-title .line-2{ display:block; font-size:64px; font-weight:700; color:var(--brand-orange); letter-spacing:-1px; }
+  .home-hero-title .dot{ color:#F5F7FC; }
+  .home-hero-sub{
+    font-family:'Inter', sans-serif; font-size:14.5px; font-weight:500; line-height:1.55;
+    color:#9AA6CB; max-width:46ch; margin:0 0 22px;
+  }
 
-  .home-quicknav{
-    display:flex; flex-wrap:wrap; justify-content:center; gap:10px;
-    margin-top:22px; position:relative; z-index:2;
-  }
+  .home-quicknav{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:26px; }
   .home-nav-btn{
     display:flex; align-items:center; gap:8px;
-    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.28);
-    color:#fff; text-decoration:none; font-weight:700; font-size:13.5px;
-    padding:10px 20px; border-radius:30px; transition:background .15s, transform .15s;
+    font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:12.5px;
+    letter-spacing:.3px; text-transform:uppercase; text-decoration:none;
+    padding:11px 18px; border-radius:7px; color:#E8ECF9;
+    border:1.4px solid rgba(255,255,255,.22); background:transparent;
+    transition:background .15s, border-color .15s, transform .15s;
   }
-  .home-nav-btn:hover{ background:rgba(255,255,255,.2); transform:translateY(-1px); }
-  .home-nav-btn .ic{ font-size:16px; }
+  .home-nav-btn:hover{ border-color:rgba(255,255,255,.45); transform:translateY(-1px); }
+  .home-nav-btn.is-primary{ background:var(--brand-orange); border-color:var(--brand-orange); color:#1A1206; }
+  .home-nav-btn.is-primary:hover{ background:#EF9A5C; }
+  .home-nav-btn .ic{ font-size:14px; }
 
-  .home-sections{ margin-top:22px; }
-  .home-sections .sub{ text-align:center; color:var(--ink-muted); margin-bottom:14px; }
+  .home-stats{ display:flex; border-top:1px solid rgba(255,255,255,.12); padding-top:18px; }
+  .home-stats .stat{ flex:1; padding-right:18px; border-right:1px solid rgba(255,255,255,.12); }
+  .home-stats .stat:last-child{ border-right:none; padding-right:0; }
+  .home-stats .stat-num{
+    font-family:'IBM Plex Mono', monospace; font-size:26px; font-weight:700; color:#fff;
+    font-variant-numeric:tabular-nums; line-height:1;
+  }
+  .home-stats .stat-label{
+    font-family:'Inter', sans-serif; font-size:11.5px; font-weight:600;
+    color:#7C89B3; margin-top:6px; letter-spacing:.2px;
+  }
+
+  .home-hero-visual{ position:relative; min-height:260px; background:#fff; }
+  .home-carousel{ position:absolute; inset:0; overflow:hidden; background:#fff; }
+  .home-carousel-slide{
+    position:absolute; inset:0; opacity:0; transition:opacity .5s ease;
+    display:flex; align-items:center; justify-content:center; background:#fff;
+  }
+  .home-carousel-slide.is-active{ opacity:1; }
+  /* object-fit:contain — el plano real de cada planta se ve completo,
+     sin recortar ningún sector; el fondo blanco empareja con el lienzo
+     blanco de los propios planos. */
+  .home-carousel-slide img{ width:100%; height:100%; object-fit:contain; display:block; }
+  .home-carousel-caption{
+    position:absolute; top:16px; left:16px; z-index:3;
+    font-family:'IBM Plex Mono', monospace; font-size:11px; font-weight:600;
+    letter-spacing:1.2px; text-transform:uppercase; color:#fff;
+    background:rgba(15,26,69,.78); padding:6px 13px; border-radius:20px;
+    border:1px solid rgba(255,255,255,.25);
+  }
+  .home-carousel-arrow{
+    position:absolute; top:50%; transform:translateY(-50%); z-index:3;
+    width:32px; height:32px; border-radius:50%; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:19px; line-height:1; color:#fff;
+    background:rgba(15,26,69,.65); border:1px solid rgba(255,255,255,.4);
+    transition:background .15s, border-color .15s;
+  }
+  .home-carousel-arrow:hover{ background:var(--brand-orange); border-color:var(--brand-orange); }
+  .home-carousel-arrow.prev{ left:10px; }
+  .home-carousel-arrow.next{ right:10px; }
+  .home-carousel-dots{
+    position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:3;
+    display:flex; gap:7px; background:rgba(15,26,69,.5); padding:6px 9px; border-radius:20px;
+  }
+  .home-carousel-dots .dot{
+    width:7px; height:7px; border-radius:50%; padding:0; border:none; cursor:pointer;
+    background:rgba(255,255,255,.5); transition:background .15s, width .15s;
+  }
+  .home-carousel-dots .dot.is-active{ background:var(--brand-orange); width:18px; border-radius:4px; }
+
+  .home-hero-ticker{
+    position:relative; z-index:2; border-top:1px solid rgba(255,255,255,.1);
+    background:rgba(0,0,0,.18); padding:10px 30px;
+    display:flex; flex-wrap:wrap; gap:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; font-weight:600;
+    letter-spacing:1px; text-transform:uppercase; color:#8A96BD;
+  }
+  .home-hero-ticker .sep{ color:#3B4568; }
+
+  @media (max-width:720px){
+    .home-hero{ margin-top:0; margin-bottom:-24px; }
+    .home-hero-inner{ grid-template-columns:1fr; min-height:0; }
+    .home-hero-visual{ min-height:220px; order:2; }
+    .home-hero-title .line-1{ font-size:32px; }
+    .home-hero-title .line-2{ font-size:50px; }
+  }
