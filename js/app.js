@@ -88,7 +88,8 @@ async function router() {
   const routeParams = new URLSearchParams(hashQuery || '');
 
   try {
-    if (parts.length === 0) return viewSeleccion();
+    if (parts.length === 0) return viewInicio();
+    if (parts[0] === 'auditorias') return viewSeleccion();
     if (parts[0] === 'dashboard') return viewDashboard();
     if (parts[0] === 'competencia') return viewCompetencia(routeParams);
     if (parts[0] === 'layouts') return viewLayouts(routeParams);
@@ -98,7 +99,7 @@ async function router() {
     if (parts[0] === 'auditoria' && parts[2] === 'formulario') return viewFormulario(parts[1]);
     if (parts[0] === 'auditoria' && parts[2] === 'evaluacion') return viewEvaluacion(parts[1]);
     if (parts[0] === 'auditoria' && parts[2] === 'informe') return viewInforme(parts[1]);
-    return viewSeleccion();
+    return viewInicio();
   } catch (err) {
     console.error(err);
     root.innerHTML = emptyStateHtml('⚠️', 'No se pudo cargar', esc(err.message));
@@ -107,10 +108,51 @@ async function router() {
 window.addEventListener('hashchange', router);
 
 // ===========================================================================
+// Screen 0 · Inicio (portada) — pantalla "/", antes de entrar a Selección.
+// Hero de bienvenida con el logo del SPE + el de la metodología 5S y
+// accesos directos a las pantallas más usadas. Sólo navegación, no trae
+// datos del API.
+// ===========================================================================
+async function viewInicio() {
+  setNav([{ label: 'Auditorías 5S', href: '/' }]);
+  root.innerHTML = `
+    <div class="home-hero">
+      <svg class="home-hero-waves" viewBox="0 0 1000 420" preserveAspectRatio="none">
+        <path d="M -20 120 C 180 20, 380 200, 580 110 C 720 40, 860 55, 1020 15"
+              fill="none" stroke="#3a6bd6" stroke-width="2.5" opacity="0.5"/>
+        <path d="M -20 160 C 200 70, 400 240, 600 150 C 760 75, 880 95, 1020 55"
+              fill="none" stroke="#5a86e0" stroke-width="2" opacity="0.35"/>
+        <path d="M -20 195 C 220 100, 420 270, 640 180 C 790 115, 900 130, 1020 95"
+              fill="none" stroke="#E38B4B" stroke-width="2.2" opacity="0.8"/>
+        <path d="M -20 320 C 200 380, 420 250, 650 330 C 800 380, 900 360, 1020 385"
+              fill="none" stroke="#2c4e95" stroke-width="2" opacity="0.35"/>
+      </svg>
+      <div class="home-hero-inner">
+        <div class="home-hero-logos">
+          <img class="spe-logo" src="assets/logo_spe_emblema.png" alt="SPE">
+          <img class="s5-logo" src="assets/logo_5s_metodologia.png" alt="Metodología de las 5S">
+        </div>
+        <hr class="home-hero-rule">
+        <div class="home-hero-eyebrow">Sistema de Producción Escorial · SPE</div>
+        <h1>Auditorías 5S</h1>
+        <div class="sub">Clasificar · Ordenar · Limpieza · Estandarización · Mantener la Disciplina</div>
+
+        <div class="home-quicknav">
+          <a class="home-nav-btn" href="#/auditorias"><span class="ic">📝</span> Auditoría</a>
+          <a class="home-nav-btn" href="#/dashboard"><span class="ic">📊</span> Dashboard</a>
+          <a class="home-nav-btn" href="#/layouts"><span class="ic">🗺</span> Layout</a>
+          <a class="home-nav-btn" href="#/plan-accion"><span class="ic">📋</span> Plan de Acción</a>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ===========================================================================
 // Screen 1 · Selección de auditoría
 // ===========================================================================
 async function viewSeleccion() {
-  setNav([{ label: 'Auditorías 5S', href: '/' }]);
+  setNav([{ label: 'Auditorías 5S', href: '/' }, { label: 'Nuevo registro', href: '/auditorias' }]);
   root.innerHTML = loadingHtml();
 
   const [catalogos, recientes] = await Promise.all([getCatalogos(), api.listarAuditorias({ limit: '10' })]);
@@ -260,6 +302,19 @@ async function viewSeleccion() {
       });
     });
 
+    // Editar puntajes de una auditoría ya existente (incluye las cerradas,
+    // p.ej. las cargadas en bloque desde una planilla manual sin detalle por
+    // ítem): entra directo a la Evaluación sin pasar por el ruteo normal de
+    // la fila (que a una auditoría cerrada la manda al Informe de solo
+    // lectura). Cada puntaje que se guarde ahí recalcula el puntaje_total
+    // real sumando los ítems (recalcPuntajeTotal en el backend).
+    document.querySelectorAll('.btn-editar-auditoria').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.location.hash = `#/auditoria/${btn.dataset.id}/evaluacion`;
+      });
+    });
+
     document.querySelectorAll('#tipo-toggle button').forEach((btn) => {
       btn.addEventListener('click', () => { state.tipo = btn.dataset.tipo; render(); });
     });
@@ -323,7 +378,12 @@ function renderHistRow(a, catalogos) {
     <td>${esc(ubicacion)}</td>
     <td>${a.puntaje_total ?? '—'}${a.puntaje_objetivo ? ` / obj. ${a.puntaje_objetivo}` : ''}</td>
     <td>${estadoLbl}</td>
-    <td><button class="btn-icon btn-borrar-auditoria" data-id="${a.id}" data-fecha="${a.fecha}" title="Borrar esta auditoría">🗑</button></td>
+    <td>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-icon btn-editar-auditoria" data-id="${a.id}" title="Editar puntajes de esta auditoría">✏️</button>
+        <button class="btn-icon btn-borrar-auditoria" data-id="${a.id}" data-fecha="${a.fecha}" title="Borrar esta auditoría">🗑</button>
+      </div>
+    </td>
   </tr>`;
 }
 
@@ -499,6 +559,12 @@ async function viewHistorial(routeParams) {
           toast('Auditoría borrada');
           render();
         }, 'No se pudo borrar la auditoría');
+      });
+    });
+    document.querySelectorAll('.btn-editar-auditoria').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.location.hash = `#/auditoria/${btn.dataset.id}/evaluacion`;
       });
     });
 
@@ -806,7 +872,7 @@ async function viewRevision(auditId) {
       });
     });
 
-    document.getElementById('btn-volver').addEventListener('click', () => { window.location.hash = '/'; });
+    document.getElementById('btn-volver').addEventListener('click', () => { window.location.hash = '/auditorias'; });
     document.getElementById('btn-continuar').addEventListener('click', () => {
       window.location.hash = `#/auditoria/${auditId}/formulario`;
     });
@@ -1625,29 +1691,30 @@ async function viewPlanAccion(routeParams) {
                 ${['planta', 'panol', 'oficina'].map((t) => `<option value="${t}" ${state.tipo === t ? 'selected' : ''}>${TIPO_LABEL[t]}</option>`).join('')}
               </select>
             </div>
-            ${state.tipo === 'planta' ? `
-              <div class="field">
-                <label>Planta</label>
-                <select id="pf-planta">
-                  <option value="">Todas</option>
-                  ${catalogos.plantas.map((p) => `<option value="${p.id}" ${state.plantaId === String(p.id) ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field">
-                <label>UET</label>
-                <select id="pf-uet" ${state.plantaId ? '' : 'disabled'}>
-                  <option value="">${state.plantaId ? 'Todas' : 'Elegí primero la planta'}</option>
-                  ${(plantaSel?.uets || []).map((u) => `<option value="${u.id}" ${state.uetId === String(u.id) ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field">
-                <label>Sector</label>
-                <select id="pf-sector">
-                  <option value="">Todos</option>
-                  ${(plantaSel?.uet_sectores || []).filter((s) => !state.uetId || s.uet_id === Number(state.uetId)).map((s) => `<option value="${s.id}" ${state.uetSectorId === String(s.id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}
-                </select>
-              </div>
-            ` : ''}
+            <!-- Planta/UET/Sector quedan siempre visibles (no sólo con Tipo=Planta):
+                 así un jefe de UET puede ir directo a "su" sector sin tener que
+                 elegir Tipo primero — igual que puede combinarlo con Estado/Año/Mes. -->
+            <div class="field">
+              <label>Planta</label>
+              <select id="pf-planta">
+                <option value="">Todas</option>
+                ${catalogos.plantas.map((p) => `<option value="${p.id}" ${state.plantaId === String(p.id) ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>UET</label>
+              <select id="pf-uet" ${state.plantaId ? '' : 'disabled'}>
+                <option value="">${state.plantaId ? 'Todas' : 'Elegí primero la planta'}</option>
+                ${(plantaSel?.uets || []).map((u) => `<option value="${u.id}" ${state.uetId === String(u.id) ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Sector</label>
+              <select id="pf-sector" ${state.plantaId ? '' : 'disabled'}>
+                <option value="">${state.plantaId ? 'Todos' : 'Elegí primero la planta'}</option>
+                ${(plantaSel?.uet_sectores || []).filter((s) => !state.uetId || s.uet_id === Number(state.uetId)).map((s) => `<option value="${s.id}" ${state.uetSectorId === String(s.id) ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}
+              </select>
+            </div>
             <div class="field">
               <label>Año</label>
               <select id="pf-anio">
