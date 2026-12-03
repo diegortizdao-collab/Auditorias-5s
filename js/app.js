@@ -117,35 +117,83 @@ async function viewInicio() {
   setNav([{ label: 'Auditorías 5S', href: '/' }]);
   root.innerHTML = `
     <div class="home-hero">
-      <svg class="home-hero-waves" viewBox="0 0 1000 420" preserveAspectRatio="none">
-        <path d="M -20 120 C 180 20, 380 200, 580 110 C 720 40, 860 55, 1020 15"
-              fill="none" stroke="#3a6bd6" stroke-width="2.5" opacity="0.5"/>
-        <path d="M -20 160 C 200 70, 400 240, 600 150 C 760 75, 880 95, 1020 55"
-              fill="none" stroke="#5a86e0" stroke-width="2" opacity="0.35"/>
-        <path d="M -20 195 C 220 100, 420 270, 640 180 C 790 115, 900 130, 1020 95"
-              fill="none" stroke="#E38B4B" stroke-width="2.2" opacity="0.8"/>
-        <path d="M -20 320 C 200 380, 420 250, 650 330 C 800 380, 900 360, 1020 385"
-              fill="none" stroke="#2c4e95" stroke-width="2" opacity="0.35"/>
-      </svg>
+      <div class="home-hero-grid-bg"></div>
       <div class="home-hero-inner">
-        <div class="home-hero-logos">
-          <img class="spe-logo" src="assets/logo_spe_emblema.png" alt="SPE">
-          <img class="s5-logo" src="assets/logo_5s_metodologia.png" alt="Metodología de las 5S">
-        </div>
-        <hr class="home-hero-rule">
-        <div class="home-hero-eyebrow">Sistema de Producción Escorial · SPE</div>
-        <h1>Auditorías 5S</h1>
-        <div class="sub">Clasificar · Ordenar · Limpieza · Estandarización · Mantener la Disciplina</div>
+        <div class="home-hero-main">
+          <div class="home-hero-top">
+            <img class="s5-logo" src="assets/logo_5s_metodologia.png" alt="Metodología de las 5S">
+            <div class="home-hero-eyebrow">Clasificar · Ordenar · Limpieza · Estandarizar · Disciplina</div>
+          </div>
+          <h1 class="home-hero-title">
+            <span class="line-1">Auditorías</span>
+            <span class="line-2">5S<span class="dot">.</span></span>
+          </h1>
+          <p class="home-hero-sub">Gestión visual del Sistema de Producción Escorial: se audita, se puntúa y se corrige sector por sector, en planta y en pañol/oficinas.</p>
 
-        <div class="home-quicknav">
-          <a class="home-nav-btn" href="#/auditorias"><span class="ic">📝</span> Auditoría</a>
-          <a class="home-nav-btn" href="#/dashboard"><span class="ic">📊</span> Dashboard</a>
-          <a class="home-nav-btn" href="#/layouts"><span class="ic">🗺</span> Layout</a>
-          <a class="home-nav-btn" href="#/plan-accion"><span class="ic">📋</span> Plan de Acción</a>
+          <div class="home-quicknav">
+            <a class="home-nav-btn is-primary" href="#/auditorias"><span class="ic">📝</span> Nueva auditoría</a>
+            <a class="home-nav-btn" href="#/dashboard"><span class="ic">📊</span> Dashboard</a>
+            <a class="home-nav-btn" href="#/layouts"><span class="ic">🗺</span> Layout</a>
+            <a class="home-nav-btn" href="#/plan-accion"><span class="ic">📋</span> Plan de Acción</a>
+          </div>
+
+          <div class="home-stats">
+            <div class="stat"><div class="stat-num">2</div><div class="stat-label">Plantas industriales</div></div>
+            <div class="stat"><div class="stat-num">44</div><div class="stat-label">Sectores auditados</div></div>
+            <div class="stat"><div class="stat-num">99</div><div class="stat-label">Auditorías registradas</div></div>
+          </div>
         </div>
+
+        <div class="home-hero-visual">
+          <div class="home-carousel" id="home-carousel">
+            <div class="home-carousel-slide is-active" data-idx="0">
+              <img src="assets/layout_suipacha.png" alt="Layout — Planta Suipacha">
+              <span class="home-carousel-caption">Planta Suipacha</span>
+            </div>
+            <div class="home-carousel-slide" data-idx="1">
+              <img src="assets/layout_25demayo.png" alt="Layout — Planta 25 de Mayo">
+              <span class="home-carousel-caption">Planta 25 de Mayo</span>
+            </div>
+            <button type="button" class="home-carousel-arrow prev" id="hc-prev" aria-label="Planta anterior">&#8249;</button>
+            <button type="button" class="home-carousel-arrow next" id="hc-next" aria-label="Planta siguiente">&#8250;</button>
+            <div class="home-carousel-dots">
+              <button type="button" class="dot is-active" data-idx="0" aria-label="Ver Planta Suipacha"></button>
+              <button type="button" class="dot" data-idx="1" aria-label="Ver Planta 25 de Mayo"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-hero-ticker">
+        <span class="t">Planta Suipacha</span><span class="sep">·</span>
+        <span class="t">Planta 25 de Mayo</span><span class="sep">·</span>
+        <span class="t">Pañol</span><span class="sep">·</span>
+        <span class="t">Oficinas</span><span class="sep">·</span>
+        <span class="t">UET 1&ndash;5</span>
       </div>
     </div>
   `;
+
+  // --- Carrusel de layouts (Suipacha / 25 de Mayo) ---
+  const hcSlides = Array.from(document.querySelectorAll('#home-carousel .home-carousel-slide'));
+  const hcDots = Array.from(document.querySelectorAll('#home-carousel .dot'));
+  let hcIndex = 0;
+  let hcTimer = null;
+
+  function hcShow(i) {
+    hcIndex = (i + hcSlides.length) % hcSlides.length;
+    hcSlides.forEach((s, idx) => s.classList.toggle('is-active', idx === hcIndex));
+    hcDots.forEach((d, idx) => d.classList.toggle('is-active', idx === hcIndex));
+  }
+  function hcRestartAuto() {
+    if (hcTimer) clearInterval(hcTimer);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    hcTimer = setInterval(() => hcShow(hcIndex + 1), 6000);
+  }
+  document.getElementById('hc-prev').addEventListener('click', () => { hcShow(hcIndex - 1); hcRestartAuto(); });
+  document.getElementById('hc-next').addEventListener('click', () => { hcShow(hcIndex + 1); hcRestartAuto(); });
+  hcDots.forEach((d) => d.addEventListener('click', () => { hcShow(Number(d.dataset.idx)); hcRestartAuto(); }));
+  hcRestartAuto();
 }
 
 // ===========================================================================
